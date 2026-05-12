@@ -1,0 +1,349 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>물류현황 대시보드</title>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@300;400;500;700;900&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0a0e1a;
+    --surface: #111827;
+    --surface2: #1a2235;
+    --border: #1e2d45;
+    --accent: #00d4ff;
+    --accent2: #00ff9d;
+    --accent3: #ff6b35;
+    --warn: #ffb830;
+    --text: #e2e8f0;
+    --text-dim: #64748b;
+    --text-bright: #f8fafc;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: 'Noto Sans KR', sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; }
+  body::before {
+    content: ''; position: fixed; inset: 0;
+    background-image: linear-gradient(rgba(0,212,255,0.03) 1px, transparent 1px), linear-gradient(90deg, rgba(0,212,255,0.03) 1px, transparent 1px);
+    background-size: 40px 40px; pointer-events: none; z-index: 0;
+  }
+  .container { position: relative; z-index: 1; max-width: 1400px; margin: 0 auto; padding: 24px; }
+  header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 32px; padding-bottom: 20px; border-bottom: 1px solid var(--border); }
+  .logo-area { display: flex; align-items: center; gap: 14px; }
+  .logo-icon { width: 44px; height: 44px; background: linear-gradient(135deg, var(--accent), #0057ff); border-radius: 10px; display: flex; align-items: center; justify-content: center; font-size: 22px; }
+  h1 { font-size: 22px; font-weight: 700; color: var(--text-bright); letter-spacing: -0.5px; }
+  h1 span { color: var(--accent); }
+  .header-right { display: flex; align-items: center; gap: 16px; }
+  .live-badge { display: flex; align-items: center; gap: 6px; background: rgba(0,255,157,0.1); border: 1px solid rgba(0,255,157,0.3); border-radius: 20px; padding: 6px 14px; font-size: 12px; font-weight: 500; color: var(--accent2); font-family: 'JetBrains Mono', monospace; }
+  .live-dot { width: 7px; height: 7px; background: var(--accent2); border-radius: 50%; animation: pulse 1.5s infinite; }
+  @keyframes pulse { 0%,100%{opacity:1;transform:scale(1)} 50%{opacity:0.4;transform:scale(0.8)} }
+  #clock { font-family: 'JetBrains Mono', monospace; font-size: 13px; color: var(--text-dim); }
+  .kpi-grid { display: grid; grid-template-columns: repeat(4,1fr); gap: 16px; margin-bottom: 24px; }
+  .kpi-card { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 20px; position: relative; overflow: hidden; transition: border-color 0.2s, transform 0.2s; }
+  .kpi-card:hover { border-color: var(--accent); transform: translateY(-2px); }
+  .kpi-card::before { content: ''; position: absolute; top:0;left:0;right:0; height: 2px; }
+  .kpi-card.blue::before { background: linear-gradient(90deg, var(--accent), transparent); }
+  .kpi-card.green::before { background: linear-gradient(90deg, var(--accent2), transparent); }
+  .kpi-card.orange::before { background: linear-gradient(90deg, var(--accent3), transparent); }
+  .kpi-card.yellow::before { background: linear-gradient(90deg, var(--warn), transparent); }
+  .kpi-label { font-size: 12px; color: var(--text-dim); font-weight: 500; margin-bottom: 10px; text-transform: uppercase; letter-spacing: 0.8px; }
+  .kpi-value { font-size: 32px; font-weight: 900; color: var(--text-bright); font-family: 'JetBrains Mono', monospace; line-height: 1; margin-bottom: 8px; }
+  .kpi-value span { font-size: 14px; font-weight: 400; color: var(--text-dim); font-family: 'Noto Sans KR', sans-serif; }
+  .kpi-sub { font-size: 12px; }
+  .up { color: var(--accent2); } .down { color: var(--accent3); }
+  .main-grid { display: grid; grid-template-columns: 1fr 340px; gap: 16px; margin-bottom: 16px; }
+  .panel { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; overflow: hidden; }
+  .panel-header { display: flex; align-items: center; justify-content: space-between; padding: 16px 20px; border-bottom: 1px solid var(--border); }
+  .panel-title { font-size: 13px; font-weight: 700; color: var(--text-bright); display: flex; align-items: center; gap: 8px; }
+  .panel-title .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--accent); }
+  .table-wrap { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  thead th { padding: 10px 14px; text-align: left; font-size: 11px; font-weight: 600; color: var(--text-dim); text-transform: uppercase; letter-spacing: 0.6px; background: var(--surface2); }
+  tbody tr { border-bottom: 1px solid var(--border); transition: background 0.15s; }
+  tbody tr:hover { background: var(--surface2); }
+  tbody tr:last-child { border-bottom: none; }
+  tbody td { padding: 11px 14px; color: var(--text); vertical-align: middle; }
+  .tracking-id { font-family: 'JetBrains Mono', monospace; font-size: 12px; color: var(--accent); }
+  .status-badge { display: inline-flex; align-items: center; gap: 5px; padding: 3px 10px; border-radius: 20px; font-size: 11px; font-weight: 600; }
+  .status-badge .s-dot { width: 5px; height: 5px; border-radius: 50%; }
+  .status-transit { background: rgba(0,212,255,0.12); color: var(--accent); }
+  .status-transit .s-dot { background: var(--accent); }
+  .status-delivered { background: rgba(0,255,157,0.12); color: var(--accent2); }
+  .status-delivered .s-dot { background: var(--accent2); }
+  .status-pending { background: rgba(255,184,48,0.12); color: var(--warn); }
+  .status-pending .s-dot { background: var(--warn); }
+  .status-delayed { background: rgba(255,107,53,0.12); color: var(--accent3); }
+  .status-delayed .s-dot { background: var(--accent3); }
+  .progress-bar { width: 70px; height: 4px; background: var(--border); border-radius: 2px; overflow: hidden; }
+  .progress-fill { height: 100%; border-radius: 2px; }
+  .action-btn { border: none; border-radius: 6px; padding: 4px 10px; font-size: 11px; font-family: 'Noto Sans KR', sans-serif; cursor: pointer; transition: opacity 0.2s; font-weight: 600; }
+  .btn-edit { background: rgba(0,212,255,0.15); color: var(--accent); }
+  .btn-edit:hover { background: rgba(0,212,255,0.3); }
+  .btn-del { background: rgba(255,107,53,0.15); color: var(--accent3); }
+  .btn-del:hover { background: rgba(255,107,53,0.3); }
+  .warehouse-list { padding: 8px 0; }
+  .warehouse-item { padding: 14px 20px; border-bottom: 1px solid var(--border); }
+  .warehouse-item:last-child { border-bottom: none; }
+  .wh-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+  .wh-name { font-size: 13px; font-weight: 600; color: var(--text-bright); }
+  .wh-pct { font-family: 'JetBrains Mono', monospace; font-size: 13px; font-weight: 700; }
+  .wh-bar { height: 6px; background: var(--border); border-radius: 3px; overflow: hidden; margin-bottom: 6px; }
+  .wh-fill { height: 100%; border-radius: 3px; }
+  .wh-meta { display: flex; justify-content: space-between; font-size: 11px; color: var(--text-dim); }
+  .wh-edit-row { display: flex; gap: 6px; margin-top: 8px; }
+  .wh-input { background: var(--surface2); border: 1px solid var(--border); border-radius: 6px; padding: 5px 8px; color: var(--text); font-size: 12px; width: 80px; outline: none; font-family: 'JetBrains Mono', monospace; }
+  .wh-input:focus { border-color: var(--accent); }
+  .wh-save { background: rgba(0,212,255,0.15); color: var(--accent); border: none; border-radius: 6px; padding: 5px 10px; font-size: 11px; font-family: 'Noto Sans KR', sans-serif; cursor: pointer; font-weight: 600; }
+  .wh-save:hover { background: rgba(0,212,255,0.3); }
+  .bottom-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  .add-form { padding: 16px 20px; }
+  .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 10px; }
+  .form-group { display: flex; flex-direction: column; gap: 5px; }
+  .form-group label { font-size: 11px; color: var(--text-dim); font-weight: 500; text-transform: uppercase; letter-spacing: 0.5px; }
+  .form-group input, .form-group select { background: var(--surface2); border: 1px solid var(--border); border-radius: 8px; padding: 8px 12px; color: var(--text); font-size: 13px; font-family: 'Noto Sans KR', sans-serif; outline: none; transition: border-color 0.2s; width: 100%; }
+  .form-group input:focus, .form-group select:focus { border-color: var(--accent); }
+  .form-group select option { background: var(--surface); }
+  .btn-add { width: 100%; padding: 10px; background: linear-gradient(135deg, var(--accent), #0057ff); border: none; border-radius: 8px; color: #fff; font-size: 13px; font-weight: 700; font-family: 'Noto Sans KR', sans-serif; cursor: pointer; transition: opacity 0.2s, transform 0.1s; margin-top: 4px; }
+  .btn-add:hover { opacity: 0.9; } .btn-add:active { transform: scale(0.98); }
+  .alerts-list { padding: 8px 0; max-height: 320px; overflow-y: auto; }
+  .alert-item { display: flex; align-items: flex-start; gap: 10px; padding: 12px 20px; border-bottom: 1px solid var(--border); }
+  .alert-item:last-child { border-bottom: none; }
+  .alert-icon { width: 28px; height: 28px; border-radius: 8px; display: flex; align-items: center; justify-content: center; font-size: 14px; flex-shrink: 0; }
+  .alert-icon.warn { background: rgba(255,184,48,0.15); }
+  .alert-icon.error { background: rgba(255,107,53,0.15); }
+  .alert-icon.info { background: rgba(0,212,255,0.1); }
+  .alert-text { font-size: 12px; color: var(--text); line-height: 1.5; }
+  .alert-time { font-size: 11px; color: var(--text-dim); margin-top: 2px; font-family: 'JetBrains Mono', monospace; }
+  .panel-action { font-size: 11px; color: var(--accent); cursor: pointer; border: 1px solid rgba(0,212,255,0.3); border-radius: 6px; padding: 4px 10px; background: rgba(0,212,255,0.05); }
+  .panel-action:hover { background: rgba(0,212,255,0.15); }
+  .modal-overlay { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.75); backdrop-filter: blur(4px); z-index: 100; align-items: center; justify-content: center; }
+  .modal-overlay.open { display: flex; }
+  .modal { background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: 28px; width: 480px; max-width: 92vw; animation: modalIn 0.2s ease; }
+  @keyframes modalIn { from{opacity:0;transform:scale(0.95) translateY(10px)} to{opacity:1;transform:scale(1) translateY(0)} }
+  .modal h2 { font-size: 16px; font-weight: 700; margin-bottom: 20px; color: var(--text-bright); }
+  .modal-form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 12px; }
+  .modal-form-group { display: flex; flex-direction: column; gap: 5px; }
+  .modal-form-group label { font-size: 11px; color: var(--text-dim); text-transform: uppercase; letter-spacing: 0.5px; }
+  .modal-form-group input, .modal-form-group select { background: var(--surface2); border: 1px solid var(--border); border-radius: 8px; padding: 9px 12px; color: var(--text); font-size: 13px; font-family: 'Noto Sans KR', sans-serif; outline: none; transition: border-color 0.2s; }
+  .modal-form-group input:focus, .modal-form-group select:focus { border-color: var(--accent); }
+  .modal-form-group select option { background: var(--surface); }
+  .slider-wrap { margin-bottom: 16px; }
+  .slider-wrap label { font-size: 11px; color: var(--text-dim); text-transform: uppercase; letter-spacing: 0.5px; display: flex; justify-content: space-between; margin-bottom: 6px; }
+  .slider-wrap label span { font-family: 'JetBrains Mono', monospace; color: var(--accent); font-size: 13px; }
+  input[type=range] { width: 100%; accent-color: var(--accent); height: 4px; cursor: pointer; }
+  .modal-btns { display: flex; gap: 10px; margin-top: 8px; }
+  .btn-save { flex: 1; padding: 10px; background: linear-gradient(135deg, var(--accent), #0057ff); border: none; border-radius: 8px; color: #fff; font-size: 13px; font-weight: 700; font-family: 'Noto Sans KR', sans-serif; cursor: pointer; }
+  .btn-save:hover { opacity: 0.9; }
+  .btn-cancel { flex: 1; padding: 10px; background: var(--surface2); border: 1px solid var(--border); border-radius: 8px; color: var(--text); font-size: 13px; font-family: 'Noto Sans KR', sans-serif; cursor: pointer; }
+  .btn-cancel:hover { background: var(--border); }
+  .confirm-box { background: var(--surface); border: 1px solid var(--accent3); border-radius: 16px; padding: 28px; width: 360px; max-width: 92vw; text-align: center; animation: modalIn 0.2s ease; }
+  .confirm-box p { font-size: 14px; color: var(--text); margin-bottom: 6px; }
+  .confirm-btns { display: flex; gap: 10px; margin-top: 20px; }
+  .btn-confirm-del { flex: 1; padding: 10px; background: var(--accent3); border: none; border-radius: 8px; color: #fff; font-size: 13px; font-weight: 700; font-family: 'Noto Sans KR', sans-serif; cursor: pointer; }
+  ::-webkit-scrollbar { width: 4px; height: 4px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+  @keyframes fadeIn { from{opacity:0;transform:translateY(6px)} to{opacity:1;transform:translateY(0)} }
+  @media(max-width:1100px){ .kpi-grid{grid-template-columns:repeat(2,1fr)} .main-grid{grid-template-columns:1fr} .bottom-grid{grid-template-columns:1fr} }
+</style>
+</head>
+<body>
+<div class="container">
+  <header>
+    <div class="logo-area">
+      <div class="logo-icon">📦</div>
+      <div>
+        <h1>LOGI<span>TRACK</span></h1>
+        <div style="font-size:11px;color:var(--text-dim);margin-top:2px;">실시간 물류현황 대시보드</div>
+      </div>
+    </div>
+    <div class="header-right">
+      <div class="live-badge"><div class="live-dot"></div>LIVE</div>
+      <div id="clock"></div>
+    </div>
+  </header>
+  <div class="kpi-grid">
+    <div class="kpi-card blue"><div class="kpi-label">총 운송 건수</div><div class="kpi-value" id="kpi-total">0 <span>건</span></div><div class="kpi-sub" style="color:var(--text-dim)" id="kpi-total-sub"></div></div>
+    <div class="kpi-card green"><div class="kpi-label">배송 완료</div><div class="kpi-value" id="kpi-done">0 <span>건</span></div><div class="kpi-sub" id="kpi-rate" style="color:var(--text-dim)"></div></div>
+    <div class="kpi-card orange"><div class="kpi-label">운송 중</div><div class="kpi-value" id="kpi-transit">0 <span>건</span></div><div class="kpi-sub" style="color:var(--text-dim)">현재 이동 중</div></div>
+    <div class="kpi-card yellow"><div class="kpi-label">지연 / 대기</div><div class="kpi-value" id="kpi-issue">0 <span>건</span></div><div class="kpi-sub down">주의 필요</div></div>
+  </div>
+  <div class="main-grid">
+    <div class="panel">
+      <div class="panel-header">
+        <div class="panel-title"><div class="dot"></div> 운송 현황</div>
+        <div style="display:flex;gap:8px;align-items:center">
+          <input id="search-input" placeholder="🔍 검색..." style="background:var(--surface2);border:1px solid var(--border);border-radius:8px;padding:5px 12px;color:var(--text);font-size:12px;outline:none;font-family:'Noto Sans KR',sans-serif;width:150px;">
+          <select id="filter-status" style="background:var(--surface2);border:1px solid var(--border);border-radius:8px;padding:5px 10px;color:var(--text);font-size:12px;outline:none;font-family:'Noto Sans KR',sans-serif;">
+            <option value="all">전체</option><option value="운송중">운송중</option><option value="배송완료">배송완료</option><option value="대기중">대기중</option><option value="지연">지연</option>
+          </select>
+        </div>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>추적번호</th><th>품목</th><th>출발 → 목적</th><th>상태</th><th>진행률</th><th>도착예정</th><th>관리</th></tr></thead>
+          <tbody id="shipment-tbody"></tbody>
+        </table>
+      </div>
+    </div>
+    <div class="panel">
+      <div class="panel-header"><div class="panel-title"><div class="dot" style="background:var(--accent2)"></div> 창고 재고현황</div></div>
+      <div class="warehouse-list" id="warehouse-list"></div>
+    </div>
+  </div>
+  <div class="bottom-grid">
+    <div class="panel">
+      <div class="panel-header"><div class="panel-title"><div class="dot" style="background:var(--accent3)"></div> 신규 운송 등록</div></div>
+      <div class="add-form">
+        <div class="form-row">
+          <div class="form-group"><label>품목명</label><input id="f-item" placeholder="예: 전자제품"></div>
+          <div class="form-group"><label>수량</label><input id="f-qty" type="number" placeholder="0" min="1"></div>
+        </div>
+        <div class="form-row">
+          <div class="form-group"><label>출발지</label><select id="f-from"><option>서울</option><option>부산</option><option>인천</option><option>대구</option><option>광주</option><option>대전</option><option>울산</option></select></div>
+          <div class="form-group"><label>목적지</label><select id="f-to"><option>부산</option><option>서울</option><option>인천</option><option>대구</option><option>광주</option><option>대전</option><option>울산</option></select></div>
+        </div>
+        <div class="form-row">
+          <div class="form-group"><label>도착예정일</label><input id="f-eta" type="date"></div>
+          <div class="form-group"><label>우선순위</label><select id="f-priority"><option>일반</option><option>긴급</option><option>특급</option></select></div>
+        </div>
+        <button class="btn-add" onclick="addShipment()">+ 운송 등록</button>
+      </div>
+    </div>
+    <div class="panel">
+      <div class="panel-header"><div class="panel-title"><div class="dot" style="background:var(--warn)"></div> 알림 & 이슈</div><span class="panel-action" onclick="clearAlerts()">모두 지우기</span></div>
+      <div class="alerts-list" id="alerts-list"></div>
+    </div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="edit-modal" onclick="closeEditModal(event)">
+  <div class="modal">
+    <h2>✏️ 운송 정보 수정</h2>
+    <input type="hidden" id="edit-id">
+    <div class="modal-form-row">
+      <div class="modal-form-group"><label>품목명</label><input id="edit-item"></div>
+      <div class="modal-form-group"><label>수량</label><input id="edit-qty" type="number" min="1"></div>
+    </div>
+    <div class="modal-form-row">
+      <div class="modal-form-group"><label>출발지</label><select id="edit-from"><option>서울</option><option>부산</option><option>인천</option><option>대구</option><option>광주</option><option>대전</option><option>울산</option></select></div>
+      <div class="modal-form-group"><label>목적지</label><select id="edit-to"><option>부산</option><option>서울</option><option>인천</option><option>대구</option><option>광주</option><option>대전</option><option>울산</option></select></div>
+    </div>
+    <div class="modal-form-row">
+      <div class="modal-form-group"><label>상태</label><select id="edit-status"><option value="대기중">대기중</option><option value="운송중">운송중</option><option value="배송완료">배송완료</option><option value="지연">지연</option></select></div>
+      <div class="modal-form-group"><label>우선순위</label><select id="edit-priority"><option>일반</option><option>긴급</option><option>특급</option></select></div>
+    </div>
+    <div class="slider-wrap">
+      <label>진행률 <span id="edit-progress-val">0%</span></label>
+      <input type="range" id="edit-progress" min="0" max="100" step="5" oninput="document.getElementById('edit-progress-val').textContent=this.value+'%'">
+    </div>
+    <div class="modal-form-row">
+      <div class="modal-form-group"><label>도착예정일</label><input id="edit-eta" type="date"></div>
+    </div>
+    <div class="modal-btns">
+      <button class="btn-cancel" onclick="document.getElementById('edit-modal').classList.remove('open')">취소</button>
+      <button class="btn-save" onclick="saveEdit()">저장</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="del-modal" onclick="closeDelModal(event)">
+  <div class="confirm-box">
+    <div style="font-size:36px;margin-bottom:12px">🗑️</div>
+    <p>이 운송 건을 삭제할까요?</p>
+    <small id="del-label" style="color:var(--accent)"></small>
+    <div class="confirm-btns">
+      <button class="btn-cancel" onclick="document.getElementById('del-modal').classList.remove('open')">취소</button>
+      <button class="btn-confirm-del" onclick="confirmDelete()">삭제</button>
+    </div>
+  </div>
+</div>
+
+<script>
+let shipments = [
+  { id:'TRK-20240001', item:'반도체 장비', qty:3, from:'인천', to:'부산', status:'운송중', progress:65, eta:'2025-05-14', priority:'긴급' },
+  { id:'TRK-20240002', item:'냉장 식품', qty:120, from:'서울', to:'대구', status:'배송완료', progress:100, eta:'2025-05-11', priority:'일반' },
+  { id:'TRK-20240003', item:'자동차 부품', qty:45, from:'울산', to:'서울', status:'지연', progress:30, eta:'2025-05-13', priority:'특급' },
+  { id:'TRK-20240004', item:'의류', qty:500, from:'부산', to:'광주', status:'대기중', progress:0, eta:'2025-05-16', priority:'일반' },
+  { id:'TRK-20240005', item:'전자제품', qty:80, from:'서울', to:'인천', status:'운송중', progress:82, eta:'2025-05-12', priority:'일반' },
+  { id:'TRK-20240006', item:'의약품', qty:200, from:'대전', to:'서울', status:'배송완료', progress:100, eta:'2025-05-10', priority:'긴급' },
+  { id:'TRK-20240007', item:'건축자재', qty:1500, from:'광주', to:'대전', status:'운송중', progress:45, eta:'2025-05-15', priority:'일반' },
+];
+let warehouses = [
+  { name:'서울 물류센터', used:7200, total:10000 },
+  { name:'인천 창고', used:9100, total:10000 },
+  { name:'부산 물류센터', used:4500, total:8000 },
+  { name:'대구 창고', used:2100, total:6000 },
+];
+let alerts = [
+  { type:'error', icon:'🚨', text:'TRK-20240003 — 고속도로 사고로 지연 발생', time:'09:32' },
+  { type:'warn', icon:'⚠️', text:'인천 창고 재고 90% 초과 — 조치 필요', time:'08:15' },
+  { type:'info', icon:'✅', text:'TRK-20240006 서울 배송 완료', time:'07:50' },
+];
+let idCounter = 8;
+let pendingDeleteId = null;
+
+setInterval(()=>{ document.getElementById('clock').textContent = new Date().toLocaleTimeString('ko-KR'); },1000);
+document.getElementById('clock').textContent = new Date().toLocaleTimeString('ko-KR');
+
+function updateKPI() {
+  const t=shipments.length, d=shipments.filter(s=>s.status==='배송완료').length;
+  const tr=shipments.filter(s=>s.status==='운송중').length, is=shipments.filter(s=>s.status==='지연'||s.status==='대기중').length;
+  document.getElementById('kpi-total').innerHTML=`${t} <span>건</span>`;
+  document.getElementById('kpi-done').innerHTML=`${d} <span>건</span>`;
+  document.getElementById('kpi-transit').innerHTML=`${tr} <span>건</span>`;
+  document.getElementById('kpi-issue').innerHTML=`${is} <span>건</span>`;
+  document.getElementById('kpi-rate').textContent=`완료율 ${t?Math.round(d/t*100):0}%`;
+}
+
+function statusClass(s){ return s==='운송중'?'status-transit':s==='배송완료'?'status-delivered':s==='대기중'?'status-pending':'status-delayed'; }
+function progressColor(p,s){ return s==='배송완료'?'var(--accent2)':s==='지연'?'var(--accent3)':s==='대기중'?'var(--border)':'var(--accent)'; }
+
+function renderTable() {
+  const search=document.getElementById('search-input').value.toLowerCase();
+  const filter=document.getElementById('filter-status').value;
+  const data=shipments.filter(s=>{ const m=!search||[s.id,s.item,s.from,s.to].some(v=>v.toLowerCase().includes(search)); return m&&(filter==='all'||s.status===filter); });
+  document.getElementById('shipment-tbody').innerHTML=data.map((s,i)=>`
+    <tr style="animation:fadeIn 0.25s ease ${i*0.04}s both">
+      <td><span class="tracking-id">${s.id}</span></td>
+      <td>${s.item} <span style="font-size:11px;color:var(--text-dim)">×${s.qty}</span></td>
+      <td style="font-size:12px">${s.from} → ${s.to}</td>
+      <td><span class="status-badge ${statusClass(s.status)}"><span class="s-dot"></span>${s.status}</span></td>
+      <td><div style="display:flex;align-items:center;gap:6px"><div class="progress-bar"><div class="progress-fill" style="width:${s.progress}%;background:${progressColor(s.progress,s.status)}"></div></div><span style="font-size:11px;color:var(--text-dim);font-family:'JetBrains Mono',monospace">${s.progress}%</span></div></td>
+      <td style="font-size:12px;color:var(--text-dim)">${s.eta}</td>
+      <td><div style="display:flex;gap:6px"><button class="action-btn btn-edit" onclick="openEdit('${s.id}')">수정</button><button class="action-btn btn-del" onclick="openDelete('${s.id}')">삭제</button></div></td>
+    </tr>`).join('');
+}
+
+document.getElementById('search-input').addEventListener('input',renderTable);
+document.getElementById('filter-status').addEventListener('change',renderTable);
+
+function renderWarehouses() {
+  document.getElementById('warehouse-list').innerHTML=warehouses.map((w,i)=>{
+    const pct=Math.round(w.used/w.total*100), col=pct>85?'var(--accent3)':pct>60?'var(--warn)':'var(--accent2)';
+    return `<div class="warehouse-item"><div class="wh-top"><div class="wh-name">${w.name}</div><div class="wh-pct" style="color:${col}">${pct}%</div></div><div class="wh-bar"><div class="wh-fill" style="width:${pct}%;background:${col}"></div></div><div class="wh-meta"><span>${w.used.toLocaleString()} / ${w.total.toLocaleString()} 팔렛</span><span>${(w.total-w.used).toLocaleString()} 여유</span></div><div class="wh-edit-row"><input class="wh-input" id="wh-used-${i}" type="number" value="${w.used}" min="0"><input class="wh-input" id="wh-total-${i}" type="number" value="${w.total}" min="1"><button class="wh-save" onclick="saveWarehouse(${i})">저장</button></div></div>`;
+  }).join('');
+}
+
+function saveWarehouse(i){ const u=parseInt(document.getElementById(`wh-used-${i}`).value)||0, t=parseInt(document.getElementById(`wh-total-${i}`).value)||1; if(u>t){alert('사용량이 총량을 초과할 수 없습니다.');return;} warehouses[i].used=u; warehouses[i].total=t; addAlert('info','📊',`${warehouses[i].name} 재고 업데이트`); renderWarehouses(); renderAlerts(); }
+
+function renderAlerts(){ const l=document.getElementById('alerts-list'); if(!alerts.length){l.innerHTML='<div style="padding:24px;text-align:center;color:var(--text-dim);font-size:13px">알림 없음</div>';return;} l.innerHTML=alerts.map(a=>`<div class="alert-item"><div class="alert-icon ${a.type}">${a.icon}</div><div><div class="alert-text">${a.text}</div><div class="alert-time">${a.time}</div></div></div>`).join(''); }
+function clearAlerts(){ alerts=[]; renderAlerts(); }
+function addAlert(type,icon,text){ const now=new Date(); alerts.unshift({type,icon,text,time:now.getHours().toString().padStart(2,'0')+':'+now.getMinutes().toString().padStart(2,'0')}); }
+
+function addShipment(){ const item=document.getElementById('f-item').value.trim(), qty=parseInt(document.getElementById('f-qty').value)||0, from=document.getElementById('f-from').value, to=document.getElementById('f-to').value, eta=document.getElementById('f-eta').value, priority=document.getElementById('f-priority').value; if(!item||!qty||!eta){alert('품목명, 수량, 도착예정일을 입력해주세요.');return;} if(from===to){alert('출발지와 목적지가 같습니다.');return;} shipments.unshift({id:`TRK-2024${String(idCounter++).padStart(4,'0')}`,item,qty,from,to,status:'대기중',progress:0,eta,priority}); addAlert('info','📦',`신규 등록 — ${item} (${from}→${to})`); document.getElementById('f-item').value=''; document.getElementById('f-qty').value=''; updateAll(); }
+
+function openEdit(id){ const s=shipments.find(x=>x.id===id); if(!s)return; document.getElementById('edit-id').value=id; document.getElementById('edit-item').value=s.item; document.getElementById('edit-qty').value=s.qty; document.getElementById('edit-from').value=s.from; document.getElementById('edit-to').value=s.to; document.getElementById('edit-status').value=s.status; document.getElementById('edit-priority').value=s.priority; document.getElementById('edit-progress').value=s.progress; document.getElementById('edit-progress-val').textContent=s.progress+'%'; document.getElementById('edit-eta').value=s.eta; document.getElementById('edit-modal').classList.add('open'); }
+function saveEdit(){ const id=document.getElementById('edit-id').value, idx=shipments.findIndex(x=>x.id===id); if(idx===-1)return; const from=document.getElementById('edit-from').value, to=document.getElementById('edit-to').value; if(from===to){alert('출발지와 목적지가 같습니다.');return;} shipments[idx]={...shipments[idx],item:document.getElementById('edit-item').value.trim()||shipments[idx].item,qty:parseInt(document.getElementById('edit-qty').value)||shipments[idx].qty,from,to,status:document.getElementById('edit-status').value,priority:document.getElementById('edit-priority').value,progress:parseInt(document.getElementById('edit-progress').value),eta:document.getElementById('edit-eta').value||shipments[idx].eta}; addAlert('info','✏️',`${id} 수정됨`); document.getElementById('edit-modal').classList.remove('open'); updateAll(); }
+function closeEditModal(e){ if(e.target===document.getElementById('edit-modal')) document.getElementById('edit-modal').classList.remove('open'); }
+
+function openDelete(id){ pendingDeleteId=id; const s=shipments.find(x=>x.id===id); document.getElementById('del-label').textContent=s?`${id} — ${s.item}`:id; document.getElementById('del-modal').classList.add('open'); }
+function confirmDelete(){ if(!pendingDeleteId)return; const s=shipments.find(x=>x.id===pendingDeleteId); shipments=shipments.filter(x=>x.id!==pendingDeleteId); if(s)addAlert('warn','🗑️',`${pendingDeleteId} 삭제됨`); pendingDeleteId=null; document.getElementById('del-modal').classList.remove('open'); updateAll(); }
+function closeDelModal(e){ if(e.target===document.getElementById('del-modal')) document.getElementById('del-modal').classList.remove('open'); }
+
+function updateAll(){ updateKPI(); renderTable(); renderWarehouses(); renderAlerts(); }
+
+const d=new Date(); d.setDate(d.getDate()+3); document.getElementById('f-eta').valueAsDate=d;
+updateAll();
+</script>
+</body>
+</html>
